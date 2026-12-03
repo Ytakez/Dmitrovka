@@ -1,0 +1,16 @@
+Разработчики игры: Akakio, YtakezDev
+
+Пасхалка «Брошенный ИЖ-2715 "Пирожок"» (izh_2715_abandoned.glb)
+
+Модель: "Abandoned Soviet Car — IZH-2715 Pirozhok"
+Автор: Mikhail Volkov (https://sketchfab.com/mgv)
+Источник: https://sketchfab.com/3d-models/abandoned-soviet-car-izh-2715-b97884f0730d42a68c1a6a9a9874159d
+Лицензия: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Изменения: вырезан кусок земли из скана, сетка упрощена (200k -> ~36k треугольников),
+текстуры уменьшены до 2048 px, UV-тайлы приведены к 0..1, материалы сделаны освещаемыми
+(в оригинале unlit), запечена «открытость небу» (UV2) для снежного шейдера в main.gd.
+
+
+Шрифты меню
+Podkova (Podkova Project Authors) и PT Sans (ParaType) — лицензия SIL Open Font License 1.1, тексты лицензий лежат в папке fonts/ (OFL_Podkova.txt, OFL_PTSans.txt).
