@@ -82,7 +82,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load_fonts()
 	_build_tabs()
-	back_snow = _snow_rect(0.0, 6.0, 1.0, 1.0)
+	back_snow = _snow_rect(0.0, 6.0, 0.8, 1.0)
 	add_child(back_snow)
 	title_shadow = Painter.new()
 	title_shadow.cb = _paint_title_shadow
@@ -104,7 +104,7 @@ func _ready() -> void:
 	list.clip_contents = true
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(list)
-	front_snow = _snow_rect(4.0, 6.0, 0.8, 0.0)
+	front_snow = _snow_rect(4.0, 6.0, 0.6, 0.0)
 	add_child(front_snow)
 	fade = ColorRect.new()
 	fade.color = Color(0.86, 0.92, 0.98, 0.0)

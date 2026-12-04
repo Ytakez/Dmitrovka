@@ -6,6 +6,7 @@ uniform vec2 view_size = vec2(1280.0, 720.0);
 uniform float layer_from = 0.0;
 uniform float layer_to = 6.0;
 uniform float intensity = 1.0;
+uniform float density = 0.4;   // доля клеток с хлопьями (1.0 = как раньше)
 uniform float wind = 0.45;
 uniform float scrim = 1.0;
 uniform float scrim_w = 0.62;
@@ -37,7 +38,7 @@ float flake_layer(vec2 p, float i, float t) {
 	vec2 id = floor(uv);
 	vec2 f = fract(uv);
 	vec2 r = h22(id + i * 31.7);
-	float present = step(r.x, mix(0.82, 0.30, d));    // не в каждой клетке есть хлопок
+	float present = step(r.x, mix(0.82, 0.30, d) * density);    // не в каждой клетке есть хлопок
 	float sway = sin(t * (0.9 + r.y * 1.4) + r.x * 40.0) * 0.16;
 	vec2 c = vec2(0.5 + (r.y - 0.5) * 0.30 + sway, 0.5 + (h11(r.x * 91.0 + i) - 0.5) * 0.45);
 	float rad = mix(0.055, 0.15, d) * (0.6 + 0.8 * h11(r.y * 57.0 + i));
