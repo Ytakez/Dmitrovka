@@ -8,6 +8,7 @@ const MainMenu := preload("res://main_menu.gd")
 const MapView := preload("res://map_view.gd")
 const MusicLib := preload("res://music_library.gd")
 const RadioUnit := preload("res://radio.gd")
+const Smoking := preload("res://smoking.gd")
 const USE_MAP := true
 const MAP_GLB := "res://dmitrovka_winter.glb"
 const MAP_SPAWN := Vector3(1.8, 1.0, 330.0)      # трасса у въезда в деревню, едем на север (Blender +Y = Godot -Z)
@@ -203,6 +204,7 @@ var wheel_pad: WheelPad
 var shift_pad: ShiftPad
 var hb_pivot: Node3D
 var key_pivot: Node3D
+var van_key: Node3D
 var player_light: OmniLight3D
 var player_cap: CapsuleShape3D
 var blur_rect: ColorRect
@@ -251,10 +253,13 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 	cam.global_position = car.global_position + Vector3(0, 4, 10)
+	smoker = Smoking.new()
+	smoker.setup(cam)
 	build_snow()
 	cfg = GameSettings.new()
 	cfg.load_file()
 	setup_radio()
+	setup_places()
 	menu = MainMenu.new()
 	menu.cfg = cfg
 	menu.music_lib = music_lib
@@ -545,7 +550,7 @@ void sky() {
 	} else {
 		col = mix(horizon_color, ground_color, smoothstep(0.0, 0.25, -h));
 	}
-	vec3 ncol = col * vec3(0.06, 0.08, 0.15);
+	vec3 ncol = col * vec3(0.10, 0.14, 0.27);
 	COLOR = mix(col, ncol, night);
 }
 """
@@ -707,6 +712,7 @@ func enter_title() -> void:
 
 # сумерки с зажжёнными окнами и гирляндами: самая тёплая и «снежная» картинка для меню
 func menu_look() -> void:
+	light_k = -1.0
 	night = true
 	sky_mat.set_shader_parameter("night", 0.55)
 	sun.light_energy = 0.55
@@ -714,6 +720,8 @@ func menu_look() -> void:
 	env_res.fog_light_color = Color(0.27, 0.35, 0.50)
 	env_res.fog_density = 0.0042
 	env_res.ambient_light_energy = 0.85
+	env_res.ambient_light_sky_contribution = 0.6
+	env_res.tonemap_exposure = 1.0
 	set_snow_look(Color(0.80, 0.88, 1.0), 0.95, 1.0)
 	update_world_lights()
 	update_glow()
@@ -1807,29 +1815,30 @@ func radio_label(parent: Node3D, pos: Vector3, px: int, em: float, col: Color) -
 func build_radio_hw() -> void:
 	var amber := Color(1.0, 0.62, 0.15)
 	var blue := Color(0.45, 0.85, 1.0)
+	# Passat: магнитола стоит на месте старой магнитолы в центре торпедо (x≈0.01, y≈0.84) и закрывает её
 	var rn := Node3D.new()
-	rn.position = Vector3(0.0, 0.78, -0.615)
+	rn.position = Vector3(0.01, 0.842, -0.59)
 	car_model.add_child(rn)
-	box(rn, Vector3(0.19, 0.07, 0.03), Vector3.ZERO, Color(0.06, 0.06, 0.07))
-	var back := box(rn, Vector3(0.078, 0.032, 0.002), Vector3(-0.03, 0.011, 0.0155), Color(0.02, 0.03, 0.04))
-	box(rn, Vector3(0.078, 0.004, 0.002), Vector3(-0.03, -0.0135, 0.0152), Color(0.0, 0.0, 0.0))
-	for sx in [-0.077, 0.077]:
+	box(rn, Vector3(0.23, 0.095, 0.10), Vector3.ZERO, Color(0.06, 0.06, 0.07))
+	var back := box(rn, Vector3(0.092, 0.04, 0.002), Vector3(-0.045, 0.012, 0.0505), Color(0.02, 0.03, 0.04))
+	box(rn, Vector3(0.09, 0.005, 0.002), Vector3(-0.045, -0.0165, 0.0502), Color(0.0, 0.0, 0.0))
+	for sx in [-0.093, 0.093]:
 		var kn := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.012
-		cm.bottom_radius = 0.013
-		cm.height = 0.012
+		cm.top_radius = 0.013
+		cm.bottom_radius = 0.014
+		cm.height = 0.014
 		kn.mesh = cm
 		kn.material_override = mat(Color(0.55, 0.56, 0.6), 0.35)
 		kn.rotation_degrees = Vector3(90, 0, 0)
-		kn.position = Vector3(sx, 0.0, 0.021)
+		kn.position = Vector3(sx, 0.0, 0.056)
 		rn.add_child(kn)
 	for k in 6:
-		box(rn, Vector3(0.016, 0.009, 0.004), Vector3(-0.052 + k * 0.0208, -0.026, 0.0165), Color(0.2, 0.2, 0.22))
-	radio_hw[passat] = {"title": radio_label(rn, Vector3(-0.03, 0.0175, 0.0168), 40, 0.0115, amber),
-		"info": radio_label(rn, Vector3(-0.03, 0.0015, 0.0168), 28, 0.0078, amber),
+		box(rn, Vector3(0.02, 0.011, 0.004), Vector3(-0.065 + k * 0.026, -0.033, 0.052), Color(0.2, 0.2, 0.22))
+	radio_hw[passat] = {"title": radio_label(rn, Vector3(-0.045, 0.0215, 0.0518), 40, 0.0145, amber),
+		"info": radio_label(rn, Vector3(-0.045, 0.0015, 0.0518), 28, 0.0095, amber),
 		"back": back, "n": 11, "lt": "", "li": "", "lit": false, "lit_col": Color(0.16, 0.07, 0.0), "lit_back": Color(0.05, 0.03, 0.0)}
-	var t := add_target(rn, Vector3.ZERO, 0.1, "radio", "passat", "seat")
+	var t := add_target(rn, Vector3(0.0, 0.0, 0.05), 0.12, "radio", "passat", "seat")
 	t["veh"] = passat
 	if van == null:
 		return
@@ -1977,6 +1986,344 @@ func radio_tap(p: Vector2) -> String:
 	return "radio_ui"
 
 
+# ---------------------------------------------------------------- магазин, клуб и школа (еда за деньги)
+# Три здания стоят у главной дороги и на школьной улице. Подойди к окошку, наведи прицел и нажми «Действие».
+# Работают по часам: магазин 8–21, школьная столовая 8–15, буфет в клубе 16–23. Деньги и сытость сохраняются.
+const PLACE_DEFS := [
+	{"id": "shop", "name": "Магазин", "sign": "МАГАЗИН", "pos": Vector2(7.2, -118.0), "yaw": -90.0, "w": 6.0, "d": 3.6, "h": 3.1,
+		"wall": Color(0.86, 0.82, 0.66), "roof": Color(0.3, 0.3, 0.33), "board": Color(0.12, 0.45, 0.25),
+		"open": 8.0, "close": 21.0, "seller": "Тётя Люда", "win_x": 1.0, "door_x": -1.9, "hi": "Здравствуйте! Что вам взвесить?"},
+	{"id": "club", "name": "Клуб", "sign": "КЛУБ", "pos": Vector2(-8.9, -148.0), "yaw": 90.0, "w": 12.0, "d": 7.0, "h": 4.4,
+		"wall": Color(0.82, 0.62, 0.5), "roof": Color(0.3, 0.3, 0.33), "board": Color(0.7, 0.18, 0.2),
+		"open": 16.0, "close": 23.0, "seller": "Валя за буфетом", "win_x": 3.8, "door_x": -1.5, "hi": "Проходи, голубчик! Что будешь?"},
+	{"id": "school", "name": "Школа", "sign": "ШКОЛА", "pos": Vector2(-112.2, -202.7), "yaw": 0.0, "w": 22.0, "d": 9.0, "h": 7.2,
+		"wall": Color(0.9, 0.84, 0.62), "roof": Color(0.3, 0.3, 0.33), "board": Color(0.15, 0.3, 0.6),
+		"open": 8.0, "close": 15.0, "seller": "Повариха Нина", "win_x": -7.0, "door_x": 3.0, "hi": "Садись, не стесняйся, горяченькое!"},
+]
+# название, описание, цена ₽, сытость, (необязательно) вид: food по умолчанию, beer — выпить, cigs — пачка в карман
+const PLACE_MENUS := {
+	"shop": [["Пирожок с картошкой", "Тёплый, из пекарни", 35, 12], ["Хлеб «Дарницкий»", "Буханка", 38, 14],
+		["Сырок глазированный", "Со сгущёнкой", 28, 8], ["Молоко 1 литр", "Деревенское", 75, 12],
+		["Колбаса варёная", "200 граммов", 120, 22], ["Лапша быстрая", "Залить кипятком", 30, 15],
+		["Сигареты King Size", "Пачка, 20 штук", 70, 0, "cigs"], ["Пиво светлое", "Бутылка 0,33 л, холодное", 50, 2, "beer"]],
+	"club": [["Пельмени со сметаной", "Порция", 110, 28], ["Бутерброд с сыром", "Два ломтя", 50, 12],
+		["Блины со сметаной", "Три штуки", 70, 20], ["Шашлык", "Шпажка с луком", 180, 35],
+		["Чай с лимоном", "Горячий", 20, 3], ["Пирожное «Картошка»", "Сладкое", 45, 9]],
+	"school": [["Борщ", "С хлебом", 60, 25], ["Котлета с пюре", "Горячее", 90, 30],
+		["Каша манная", "С маслом", 40, 18], ["Комплексный обед", "Борщ, котлета, компот", 150, 55],
+		["Булочка с маком", "Свежая", 30, 10], ["Компот из сухофруктов", "Стакан", 25, 4]],
+}
+var places := {}                 # id -> здание и его состояние
+var money := 400
+var satiety := 70.0
+var cig_count := 0               # сигарет в кармане (пачка = 20 штук)
+var smoker                       # курение от первого лица (smoking.gd)
+var paid_day := -1
+var shop_open := false
+var shop_id := ""
+var shop_line := ""
+var shop_pad: ShopPad
+var status_pad: StatusPad
+var eco_save_t := 20.0
+var hunger_warn := 100.0
+
+
+func setup_places() -> void:
+	money = cfg.money
+	satiety = cfg.satiety
+	cig_count = cfg.cigs
+	build_places()
+	shop_pad = ShopPad.new()
+	shop_pad.visible = false
+	shop_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_pad = StatusPad.new()
+	status_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hud := hud_layer()
+	hud.add_child(status_pad)
+	hud.add_child(shop_pad)
+	hud.move_child(status_pad, fade_rect.get_index())
+	hud.move_child(shop_pad, fade_rect.get_index())
+
+
+func place_label(parent: Node3D, text: String, pos: Vector3, px: int, em: float, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.font = load(RADIO_FONT) as Font
+	l.font_size = px
+	l.pixel_size = em / float(px)
+	l.text = text
+	l.modulate = col
+	l.shaded = false
+	l.double_sided = false
+	l.outline_size = 0
+	l.position = pos
+	parent.add_child(l)
+	return l
+
+
+func build_places() -> void:
+	var vb := {}
+	var body := StaticBody3D.new()
+	body.name = "PlacesBody"
+	add_child(body)
+	var prng := RandomNumberGenerator.new()
+	prng.seed = 77
+	for def: Dictionary in PLACE_DEFS:
+		build_place(def, vb, body, prng)
+	flush(vb, self)
+
+
+func build_place(def: Dictionary, vb: Dictionary, body: StaticBody3D, prng: RandomNumberGenerator) -> void:
+	var pid: String = def["id"]
+	var w: float = def["w"]
+	var d: float = def["d"]
+	var h: float = def["h"]
+	var wx: float = def["win_x"]
+	var pos2: Vector2 = def["pos"]
+	var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(def["yaw"]))), Vector3(pos2.x, 0.0, pos2.y))
+	var wall := cmat(def["wall"])
+	var white := cmat(Color(0.93, 0.93, 0.9))
+	var boardm := cmat(def["board"])
+	var pwin := mat(Color(0.55, 0.72, 0.85), 0.25)      # окна: светятся, только когда открыто
+	var t := 0.25
+	var ww := 1.9
+	var sill := 1.05
+	var wtop := 2.25
+	var fz := d * 0.5 - t * 0.5
+	# коробка: пол, задняя и боковые стены
+	bx(vb, cmat(Color(0.42, 0.4, 0.38)), xf, Vector3(0, 0.06, 0), Vector3(w + 0.3, 0.12, d + 0.3))
+	bx(vb, wall, xf, Vector3(0, h * 0.5, -d * 0.5 + t * 0.5), Vector3(w, h, t))
+	for sx in [-1.0, 1.0]:
+		bx(vb, wall, xf, Vector3(sx * (w * 0.5 - t * 0.5), h * 0.5, 0), Vector3(t, h, d))
+	# фасад с окошком выдачи
+	var xl := -w * 0.5
+	var xr := w * 0.5
+	var wl := wx - ww * 0.5
+	var wr := wx + ww * 0.5
+	bx(vb, wall, xf, Vector3((xl + wl) * 0.5, h * 0.5, fz), Vector3(wl - xl, h, t))
+	bx(vb, wall, xf, Vector3((wr + xr) * 0.5, h * 0.5, fz), Vector3(xr - wr, h, t))
+	bx(vb, wall, xf, Vector3(wx, sill * 0.5, fz), Vector3(ww, sill, t))
+	bx(vb, wall, xf, Vector3(wx, (wtop + h) * 0.5, fz), Vector3(ww, h - wtop, t))
+	# рама окошка, прилавок и козырёк
+	var wood := cmat(Color(0.48, 0.33, 0.2))
+	bx(vb, white, xf, Vector3(wx, sill + 0.03, d * 0.5 + 0.02), Vector3(ww + 0.3, 0.08, 0.5))
+	bx(vb, white, xf, Vector3(wx, wtop + 0.03, d * 0.5 + 0.02), Vector3(ww + 0.3, 0.08, 0.2))
+	for sx in [-1.0, 1.0]:
+		bx(vb, white, xf, Vector3(wx + sx * (ww * 0.5 + 0.06), (sill + wtop) * 0.5, d * 0.5 + 0.02), Vector3(0.12, wtop - sill, 0.2))
+	bx(vb, boardm, xf, Vector3(wx, wtop + 0.45, d * 0.5 + 0.62), Vector3(ww + 1.0, 0.07, 1.25), Vector3(14, 0, 0))
+	bx(vb, wood, xf, Vector3(wx, sill + 0.09, d * 0.5 + 0.28), Vector3(ww + 0.1, 0.05, 0.55))
+	# внутри: потолок, полки с товарами
+	bx(vb, cmat(Color(0.9, 0.88, 0.8)), xf, Vector3(0, h - 0.06, 0), Vector3(w - 2.0 * t, 0.1, d - 2.0 * t))
+	var gcols := [Color(0.8, 0.2, 0.2), Color(0.9, 0.75, 0.2), Color(0.2, 0.5, 0.8), Color(0.3, 0.65, 0.35), Color(0.95, 0.95, 0.9), Color(0.7, 0.4, 0.2)]
+	var shelf_w := minf(w - 1.0, 5.0)
+	var shelf_x := wx
+	for lvl in 3:
+		var sy := 0.9 + lvl * 0.65
+		bx(vb, wood, xf, Vector3(shelf_x, sy, -d * 0.5 + t + 0.22), Vector3(shelf_w, 0.05, 0.42))
+		var n := int(shelf_w / 0.3)
+		for k in n:
+			var gc: Color = gcols[prng.randi() % gcols.size()]
+			bx(vb, cmat(gc), xf, Vector3(shelf_x - shelf_w * 0.5 + 0.2 + k * (shelf_w - 0.4) / maxf(1.0, n - 1.0), sy + 0.15, -d * 0.5 + t + 0.22), Vector3(0.16, 0.26, 0.16))
+	# вывеска: ложный фасад над крышей
+	var bw := minf(w - 0.4, 4.6) if pid != "school" else 6.0
+	var bh := 0.9 if pid != "school" else 1.3
+	bx(vb, boardm, xf, Vector3(0, h + bh * 0.5 + 0.2, d * 0.5 - 0.15), Vector3(bw, bh, 0.14))
+	bx(vb, white, xf, Vector3(0, h + 0.1, d * 0.5 - 0.15), Vector3(bw + 0.3, 0.18, 0.2))
+	# плоская крыша со снегом
+	bx(vb, cmat(def["roof"]), xf, Vector3(0, h + 0.1, 0), Vector3(w + 0.5, 0.2, d + 0.5))
+	bx(vb, cmat(Color(0.96, 0.97, 1.0)), xf, Vector3(0, h + 0.34, 0), Vector3(w + 0.3, 0.28, d + 0.3))
+	# окна и вход
+	var fw := 1.5
+	var door_x: float = def["door_x"]
+	var rows: Array = [2.0] if h < 5.0 else [2.0, 5.0]
+	var cols_n := int(w / 3.0)
+	for r in rows:
+		for k in cols_n:
+			var cx := -w * 0.5 + (k + 0.5) * (w / cols_n)
+			if r < 3.0 and (absf(cx - wx) < ww * 0.5 + 1.0 or absf(cx - door_x) < 1.6):
+				continue
+			if pid == "shop":
+				continue
+			bx(vb, white, xf, Vector3(cx, r, d * 0.5 + 0.02), Vector3(fw + 0.2, 1.3, 0.08))
+			bx(vb, pwin, xf, Vector3(cx, r, d * 0.5 + 0.07), Vector3(fw - 0.1, 1.1, 0.05))
+	bx(vb, cmat(Color(0.32, 0.2, 0.12)), xf, Vector3(door_x, 1.05, d * 0.5 + 0.04), Vector3(1.1 if pid == "shop" else 1.8, 2.1, 0.1))
+	bx(vb, cmat(Color(0.85, 0.78, 0.4)), xf, Vector3(door_x + 0.35, 1.05, d * 0.5 + 0.12), Vector3(0.06, 0.06, 0.08))
+	bx(vb, cmat(Color(0.55, 0.55, 0.55)), xf, Vector3(door_x, 0.09, d * 0.5 + 0.55), Vector3(2.0, 0.12, 1.0))
+	if pid != "shop":
+		bx(vb, boardm, xf, Vector3(door_x, 2.4, d * 0.5 + 0.7), Vector3(2.6, 0.08, 1.3), Vector3(10, 0, 0))
+		for sx in [-1.0, 1.0]:
+			bx(vb, white, xf, Vector3(door_x + sx * 1.2, 1.2, d * 0.5 + 1.2), Vector3(0.14, 2.4, 0.14))
+	# коллизия и подпись окна
+	add_box_col(body, xf, Vector3(0, h * 0.5, 0), Vector3(w, h, d))
+	var root := Node3D.new()
+	root.transform = xf
+	add_child(root)
+	var title := place_label(root, def["sign"], Vector3(0, h + bh * 0.5 + 0.2, d * 0.5 - 0.07), 100, 0.62 if pid != "school" else 0.95, Color(1, 1, 1))
+	var tab := place_label(root, "", Vector3(wx + ww * 0.5 + 0.8, 1.75, d * 0.5 + 0.05), 40, 0.19, Color(0.4, 1.0, 0.5))
+	tab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if pid == "school":
+		place_label(root, "СТОЛОВАЯ", Vector3(wx, 0.5, d * 0.5 + 0.03), 60, 0.3, Color(0.15, 0.2, 0.4))
+	elif pid == "club":
+		place_label(root, "БУФЕТ", Vector3(wx, 0.5, d * 0.5 + 0.03), 60, 0.3, Color(0.3, 0.1, 0.1))
+		place_label(root, "АФИША\nСуббота 20:00\nДИСКОТЕКА", Vector3(-4.6, 2.0, d * 0.5 + 0.1), 40, 0.17, Color(0.1, 0.1, 0.1)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bx(vb, cmat(Color(0.95, 0.9, 0.6)), xf, Vector3(-4.6, 2.0, d * 0.5 + 0.04), Vector3(1.2, 0.95, 0.04))
+	else:
+		place_label(root, "ПРОДУКТЫ", Vector3(wx, 0.5, d * 0.5 + 0.03), 60, 0.3, Color(0.1, 0.3, 0.15))
+	# продавец за прилавком
+	var seller := build_person(Color(0.95, 0.95, 0.95), Color(0.2, 0.2, 0.3), Color(0.9, 0.72, 0.6), Color(0.9, 0.9, 0.9), true)
+	var sn: Node3D = seller["node"]
+	sn.global_transform = xf * Transform3D(Basis(), Vector3(wx, 0.12, d * 0.5 - 1.1))
+	# свет внутри
+	var lt := OmniLight3D.new()
+	lt.position = Vector3(wx, h - 0.8, d * 0.5 - 1.2)
+	lt.light_color = Color(1.0, 0.85, 0.6)
+	lt.omni_range = 7.0
+	lt.light_energy = 1.3
+	lt.visible = false
+	root.add_child(lt)
+	# точка взаимодействия — у окошка
+	var sp := Node3D.new()
+	sp.position = Vector3(wx, 1.35, d * 0.5 + 0.8)
+	root.add_child(sp)
+	var tg := add_target(sp, Vector3.ZERO, 1.5, "place", pid, "foot")
+	tg["name"] = def["name"]
+	places[pid] = {"def": def, "xf": xf, "win": pwin, "tab": tab, "light": lt, "seller": sn, "root": root, "open": null, "sign": title}
+
+
+func place_open(pid: String) -> bool:
+	var def: Dictionary = (places[pid] as Dictionary)["def"]
+	var hh := fmod(game_time / 60.0, 24.0)
+	return hh >= float(def["open"]) and hh < float(def["close"])
+
+
+func hours_text(pid: String) -> String:
+	var def: Dictionary = (places[pid] as Dictionary)["def"]
+	return "%d:00–%d:00" % [int(def["open"]), int(def["close"])]
+
+
+func place_world_pos(pid: String) -> Vector3:
+	var pl: Dictionary = places[pid]
+	var def: Dictionary = pl["def"]
+	return (pl["xf"] as Transform3D) * Vector3(float(def["win_x"]), 0.0, float(def["d"]) * 0.5 + 0.8)
+
+
+func update_places(delta: float) -> void:
+	if places.is_empty():
+		return
+	for pid in places:
+		var pl: Dictionary = places[pid]
+		var op := place_open(pid)
+		if pl["open"] == null or op != bool(pl["open"]):
+			pl["open"] = op
+			(pl["tab"] as Label3D).text = ("ОТКРЫТО\n" if op else "ЗАКРЫТО\n") + hours_text(pid)
+			(pl["tab"] as Label3D).modulate = Color(0.4, 1.0, 0.5) if op else Color(1.0, 0.4, 0.35)
+			(pl["seller"] as Node3D).visible = op
+		var lit := op and night
+		(pl["light"] as OmniLight3D).visible = lit
+		var wm := pl["win"] as StandardMaterial3D
+		wm.emission_enabled = op and (night or true)
+		wm.emission = Color(1.0, 0.8, 0.45)
+		wm.emission_energy_multiplier = 1.4 if night else 0.25
+	# закрыто, пока ты далеко
+	if shop_open:
+		if (not on_foot) or player.global_position.distance_to(place_world_pos(shop_id)) > 5.0 or not place_open(shop_id):
+			close_shop()
+	# сытость убывает, зарплата приходит утром
+	if not in_menu:
+		satiety = maxf(0.0, satiety - 0.045 * delta)
+		if satiety < 25.0 and hunger_warn >= 25.0:
+			flash("Проголодался. Загляни в магазин, школьную столовую или клуб", 3.5)
+		elif satiety < 8.0 and hunger_warn >= 8.0:
+			flash("Живот сводит от голода!", 3.0)
+		hunger_warn = satiety
+		var day := int(game_time / 1440.0)
+		if fmod(game_time / 60.0, 24.0) >= 8.0 and day > paid_day:
+			paid_day = day
+			money += 250
+			flash("Утром пришла зарплата: +250 ₽", 3.0)
+			save_eco()
+	eco_save_t -= delta
+	if eco_save_t <= 0.0:
+		eco_save_t = 25.0
+		save_eco()
+	status_pad.set_state(money, satiety)
+	if shop_open:
+		shop_pad.position = hud_size * 0.5 - shop_pad.size * 0.5
+		shop_pad.set_state(money, satiety)
+
+
+func save_eco() -> void:
+	cfg.money = money
+	cfg.satiety = satiety
+	cfg.cigs = cig_count
+	cfg.save_file()
+
+
+func open_shop(pid: String) -> void:
+	if not place_open(pid):
+		var def: Dictionary = (places[pid] as Dictionary)["def"]
+		flash("%s закрыт. Работает с %s" % [def["name"], hours_text(pid)], 3.0)
+		return
+	shop_id = pid
+	var def2: Dictionary = (places[pid] as Dictionary)["def"]
+	shop_line = str(def2["hi"])
+	shop_pad.cigs = cig_count
+	shop_pad.setup(def2, PLACE_MENUS[pid], hours_text(pid))
+	shop_pad.set_line(shop_line)
+	shop_open = true
+	shop_pad.visible = true
+	shop_pad.position = hud_size * 0.5 - shop_pad.size * 0.5
+	shop_pad.set_state(money, satiety)
+
+
+func close_shop() -> void:
+	shop_open = false
+	shop_pad.visible = false
+
+
+func shop_buy(i: int) -> void:
+	var items: Array = PLACE_MENUS[shop_id]
+	if i < 0 or i >= items.size():
+		return
+	var it: Array = items[i]
+	var price: int = it[2]
+	var gain: int = it[3]
+	var kind: String = str(it[4]) if it.size() > 4 else "food"
+	if money < price:
+		shop_pad.set_line("Не хватает денег. Нужно ещё %d ₽" % (price - money))
+		return
+	if kind == "food" and satiety >= 97.0:
+		shop_pad.set_line("Ты сыт, больше не лезет")
+		return
+	money -= price
+	if kind == "cigs":
+		cig_count += 20
+		shop_pad.cigs = cig_count
+		shop_pad.set_line("Купил пачку: %s. В кармане сигарет: %d" % [str(it[0]), cig_count])
+	elif kind == "beer":
+		satiety = minf(100.0, satiety + gain)
+		hunger_warn = satiety
+		# закрываем магазин и пьём из бутылки от первого лица (как с сигаретой); «вставляет» на глотке
+		close_shop()
+		if on_foot and not smoker.active:
+			smoker.start_drink(night)
+		else:
+			smoker.drink()
+	else:
+		satiety = minf(100.0, satiety + gain)
+		hunger_warn = satiety
+		shop_pad.set_line("Съел: %s. Приятного аппетита!" % str(it[0]))
+	shop_pad.poke("buy%d" % i)
+	save_eco()
+
+
+func shop_tap(p: Vector2) -> void:
+	var id := shop_pad.hit(p - shop_pad.position)
+	if id == "close" or (id == "" and not shop_pad.get_global_rect().has_point(p)):
+		close_shop()
+	elif id.begins_with("buy"):
+		shop_buy(int(id.substr(3)))
+
+
 # ---------------------------------------------------------------- параметры машины и пересадка
 
 func apply_spec(sp: Dictionary) -> void:
@@ -2053,6 +2400,193 @@ func van_enter_near(radius := 2.3) -> bool:
 	return false
 
 
+# ---------------------------------------------------------------- салон: можно залезть и ходить внутри
+# Кузов собран из коробок, а не из одного сплошного куска: внутри есть пол, пороги, стойки, крыша.
+# Двери — отдельные коллайдеры, пока дверь закрыта, она стенка; открыл — проём. К порогу открытой двери идёт
+# невидимый скос, чтобы можно было взойти с земли. Координаты — в системе модели (у модели есть смещение по высоте).
+var cab_cols := {}          # машина -> список {cs, key, mode, on}
+var cab_small := false      # игрок в салоне или в проёме открытой двери: пригнулся и стал уже
+var cab_veh: VehicleBody3D  # в чьём салоне/проёме игрок
+var cab_lvl := 0            # 0 снаружи, 1 у открытого проёма, 2 внутри
+
+
+# коробка в координатах модели; mode: 0 всегда, 1 только пока key закрыт, 2 только пока key открыт
+func cab_add(veh: VehicleBody3D, yo: float, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, key := "", mode := 0, rot := Vector3.ZERO, ctr = null) -> void:
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(x1 - x0, y1 - y0, z1 - z0)
+	cs.shape = bs
+	cs.position = ctr if ctr != null else Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5 + yo, (z0 + z1) * 0.5)
+	cs.rotation = rot
+	cs.disabled = mode == 2
+	veh.add_child(cs)
+	if not cab_cols.has(veh):
+		cab_cols[veh] = []
+	(cab_cols[veh] as Array).append({"cs": cs, "key": key, "mode": mode, "on": mode != 2})
+
+
+# то же с зеркальной копией слева (x0,x1 заданы для правой стороны); «?» в ключе -> r / l
+func cab_pair(veh: VehicleBody3D, yo: float, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, key := "", mode := 0) -> void:
+	cab_add(veh, yo, x0, x1, y0, y1, z0, z1, key.replace("?", "r"), mode)
+	cab_add(veh, yo, -x1, -x0, y0, y1, z0, z1, key.replace("?", "l"), mode)
+
+
+# скос с земли к порогу сбоку: sgn +1 справа, -1 слева
+func cab_ramp_x(veh: VehicleBody3D, yo: float, key: String, sgn: float, x_out: float, x_in: float, y_in: float, z0: float, z1: float) -> void:
+	var dx := absf(x_out - x_in)
+	var ln := sqrt(dx * dx + y_in * y_in)
+	var ang := atan2(y_in, dx)
+	cab_add(veh, yo, 0, ln, 0, 0.08, z0, z1, key, 2, Vector3(0.0, 0.0, -sgn * ang),
+		Vector3(sgn * (x_out + x_in) * 0.5, y_in * 0.5 - 0.04 + yo, (z0 + z1) * 0.5))
+	((cab_cols[veh] as Array)[-1]["cs"] as CollisionShape3D).shape = _ramp_box(ln, z1 - z0)
+
+
+# скос сзади (задние двери фургона)
+func cab_ramp_z(veh: VehicleBody3D, yo: float, key: String, z_out: float, z_in: float, y_in: float, x0: float, x1: float) -> void:
+	var dz := absf(z_out - z_in)
+	var ln := sqrt(dz * dz + y_in * y_in)
+	var ang := atan2(y_in, dz)
+	cab_add(veh, yo, 0, 1, 0, 1, 0, 1, key, 2, Vector3(ang, 0.0, 0.0),
+		Vector3((x0 + x1) * 0.5, y_in * 0.5 - 0.04 + yo, (z_out + z_in) * 0.5))
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(x1 - x0, 0.08, ln)
+	((cab_cols[veh] as Array)[-1]["cs"] as CollisionShape3D).shape = bs
+
+
+func _ramp_box(ln: float, depth: float) -> BoxShape3D:
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(ln, 0.08, depth)
+	return bs
+
+
+func build_passat_cols() -> void:
+	var o := MODEL_Y
+	var c := car
+	cab_add(c, o, -0.82, 0.82, 0.28, 0.32, -1.0, 1.30)                  # пол салона
+	cab_add(c, o, -0.82, 0.82, 0.40, 1.0, -2.15, -1.0)                  # моторный отсек
+	cab_add(c, o, -0.74, 0.74, 0.72, 1.02, -1.0, -0.72)                 # торпедо над коленями
+	cab_add(c, o, -0.10, 0.10, 0.32, 0.60, -0.8, -0.15)                 # тоннель с рычагами
+	cab_add(c, o, -0.80, 0.80, 1.0, 1.42, -0.80, -0.70)                 # лобовое стекло (стенкой)
+	cab_add(c, o, -0.80, 0.80, 1.40, 1.52, -0.80, 1.80)                 # крыша
+	cab_add(c, o, -0.82, 0.82, 0.40, 0.50, 1.30, 2.26)                  # пол багажника
+	cab_add(c, o, -0.74, 0.74, 0.50, 1.44, 1.95, 2.10, "trunk", 1)      # пятая дверь, пока закрыта
+	cab_pair(c, o, 0.58, 0.84, 0.30, 0.40, -1.0, 1.30)                  # пороги
+	cab_pair(c, o, 0.55, 0.84, 0.40, 1.45, -1.05, -0.80)                # стойка A
+	cab_pair(c, o, 0.62, 0.84, 0.40, 1.45, 0.17, 0.30)                  # стойка B
+	cab_pair(c, o, 0.55, 0.84, 0.40, 1.45, 1.16, 1.95)                  # стойка C и задние крылья
+	cab_pair(c, o, 0.08, 0.66, 0.32, 0.40, -0.50, 0.12)                 # передние сиденья (низкие, чтобы не мешали)
+	cab_pair(c, o, 0.08, 0.66, 0.32, 0.40, 0.78, 1.22)                  # задний диван
+	cab_pair(c, o, 0.55, 0.88, 0.40, 1.42, -0.80, 0.17, "f?", 1)        # передние двери, пока закрыты
+	cab_pair(c, o, 0.55, 0.88, 0.40, 1.42, 0.30, 1.16, "r?", 1)         # задние двери, пока закрыты
+	cab_ramp_x(c, o, "fl", -1.0, 1.45, 0.84, 0.40, -0.80, 0.17)       # скос кончается у внешнего края порога
+	cab_ramp_x(c, o, "fr", 1.0, 1.45, 0.84, 0.40, -0.80, 0.17)
+	cab_ramp_x(c, o, "rl", -1.0, 1.45, 0.84, 0.40, 0.30, 1.16)
+	cab_ramp_x(c, o, "rr", 1.0, 1.45, 0.84, 0.40, 0.30, 1.16)
+
+
+func build_van_cols() -> void:
+	var o := -VAN_G
+	var v := van
+	cab_add(v, o, -1.0, 1.0, 0.45, 1.40, -2.25, -1.46)                  # моторный отсек
+	cab_add(v, o, -0.93, 0.93, 0.45, 1.17, -1.46, -1.20)                # щиток под торпедо
+	cab_add(v, o, -0.95, 0.95, 1.17, 1.45, -1.46, -1.10)                # торпедо
+	cab_add(v, o, -0.93, 0.93, 1.45, 1.95, -1.10, -1.00)                # лобовое стекло (стенкой)
+	cab_add(v, o, -1.0, 1.0, 1.88, 2.0, -1.10, 2.62)                    # крыша
+	cab_add(v, o, -1.0, 1.0, 0.45, 0.56, -1.46, -0.085)                 # пол кабины
+	cab_pair(v, o, 0.64, 0.94, 0.56, 0.88, -1.48, -1.02)                # арки колёс в кабине
+	cab_add(v, o, -0.11, 0.11, 0.56, 0.78, -0.88, -0.36)                # тоннель между сиденьями
+	cab_pair(v, o, 0.22, 0.68, 0.56, 0.86, -0.82, -0.37)                # сиденья (подушки)
+	cab_add(v, o, -0.96, 0.96, 0.56, 1.9, -0.10, -0.06)                 # перегородка за сиденьями
+	cab_pair(v, o, 0.85, 1.05, 0.56, 1.95, -1.46, -1.255)               # стойка A
+	cab_pair(v, o, 0.85, 1.05, 0.56, 1.95, -0.235, -0.085)              # стойка B
+	cab_pair(v, o, 0.82, 1.05, 0.45, 0.58, -1.255, -0.235)              # пороги
+	cab_pair(v, o, 0.85, 1.08, 0.58, 1.95, -1.255, -0.235, "f?", 1)     # двери кабины, пока закрыты
+	# грузовой отсек
+	cab_add(v, o, -1.0, 1.0, 0.50, 0.62, -0.06, 2.56)                   # пол
+	cab_add(v, o, -1.05, -0.93, 0.62, 1.95, -0.06, 2.56)                # левая стена
+	cab_add(v, o, 0.93, 1.05, 0.62, 1.95, 1.085, 2.56)                  # правая стена за сдвижной дверью
+	cab_add(v, o, 0.93, 1.05, 0.62, 1.95, -0.085, 1.085, "side", 1)     # сдвижная дверь, пока закрыта
+	cab_pair(v, o, 0.65, 0.95, 0.62, 0.875, 0.875, 1.925)               # арки колёс в грузовом
+	cab_add(v, o, -0.95, 0.95, 0.62, 1.95, 2.52, 2.70, "rear", 1)       # задние двери, пока закрыты
+	cab_ramp_x(v, o, "fl", -1.0, 1.95, 1.05, 0.58, -1.2, -0.3)
+	cab_ramp_x(v, o, "fr", 1.0, 1.95, 1.05, 0.58, -1.2, -0.3)
+	cab_ramp_x(v, o, "side", 1.0, 1.95, 1.0, 0.62, -0.05, 1.05)
+	cab_ramp_z(v, o, "rear", 3.75, 2.56, 0.62, -0.85, 0.85)
+
+
+func cab_key_open(veh: VehicleBody3D, key: String) -> bool:
+	if veh == van:
+		return bool(van_open.get(key, false))
+	if key == "trunk":
+		return trunk_open
+	return bool(door_open.get(key, false))
+
+
+# дверь открыли/закрыли — включаем и выключаем её коллайдер и скос
+func update_cab_cols() -> void:
+	for veh in cab_cols:
+		for e: Dictionary in cab_cols[veh]:
+			var mode: int = e["mode"]
+			if mode == 0:
+				continue
+			var open := cab_key_open(veh, str(e["key"]))
+			var want := (not open) if mode == 1 else open
+			if bool(e["on"]) != want:
+				e["on"] = want
+				(e["cs"] as CollisionShape3D).set_deferred("disabled", not want)
+
+
+# где игрок относительно салона: 2 внутри, 1 у открытого проёма (там надо пригнуться), 0 снаружи
+func cab_zone(veh: VehicleBody3D, feet: Vector3) -> int:
+	if veh == null:
+		return 0
+	var p := veh.global_transform.affine_inverse() * feet
+	var ax := absf(p.x)
+	if veh == van:
+		var y := p.y + VAN_G
+		if y < -0.6 or y > 2.3:
+			return 0
+		if ax < 1.0 and p.z > -1.48 and p.z < 2.7:
+			return 2
+		if van_open["fl"] and p.x < -0.8 and p.x > -2.2 and p.z > -1.4 and p.z < -0.1:
+			return 1
+		if van_open["fr"] and p.x > 0.8 and p.x < 2.2 and p.z > -1.4 and p.z < -0.1:
+			return 1
+		if van_open["side"] and p.x > 0.8 and p.x < 2.2 and p.z > -0.2 and p.z < 1.3:
+			return 1
+		if van_open["rear"] and ax < 1.1 and p.z > 2.5 and p.z < 4.0:
+			return 1
+		return 0
+	var y2 := p.y - MODEL_Y
+	if y2 < -0.6 or y2 > 1.6:
+		return 0
+	if ax < 0.84 and p.z > -0.98 and p.z < 1.95:
+		return 2
+	var left := p.x < 0.0
+	if ax > 0.7 and ax < 1.7:
+		if door_open["fl" if left else "fr"] and p.z > -0.9 and p.z < 0.3:
+			return 1
+		if door_open["rl" if left else "rr"] and p.z > 0.15 and p.z < 1.3:
+			return 1
+	return 0
+
+
+# Игрок сидит на водительском месте: голова рядом с положением головы водителя
+func seat_vehicle() -> VehicleBody3D:
+	if not on_foot or player == null or cab_lvl < 2:
+		return null
+	var eye := player.global_position + Vector3(0.0, 0.8, 0.0)
+	for v in [passat, van]:
+		if v == null:
+			continue
+		var hd: Vector3 = (v as VehicleBody3D).global_transform * (van_head if v == van else passat_head)
+		var d := hd - eye
+		if Vector2(d.x, d.z).length() < 0.45 and absf(d.y) < 0.5:
+			return v
+	return null
+
+
+
 const CAR_MODEL := "res://passat_b3.glb"
 const MODEL_Y := -0.276          # высота земли модели относительно центра VehicleBody3D
 var car_model: Node3D
@@ -2113,12 +2647,7 @@ func build_car() -> void:
 		cam_dir = car.transform.basis.z
 	else:
 		car.position = Vector3(0, 0.9, 20)
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(1.66, 0.8, 4.5)
-	cs.shape = bs
-	cs.position = Vector3(0, 0.65, 0)
-	car.add_child(cs)
+	build_passat_cols()
 	ext = Node3D.new()
 	cock = Node3D.new()
 	car.add_child(ext)
@@ -2222,24 +2751,53 @@ func update_lamps(delta: float) -> void:
 	update_van_lamps(blink_on)
 
 
+# Освещение: k — «насколько ночь», 0 день … 1 глубокая ночь. Всё плавно переливается между двумя наборами.
+# Ночью светит холодная луна (направленный свет остаётся тот же, что и солнце), а ambient — цветом, а не от тёмного неба,
+# иначе тени становятся чёрными и ничего не видно.
+const DAY_SUN := 1.15
+const NIGHT_SUN := 0.42                       # лунный свет
+const DAY_AMBIENT := 1.0
+const NIGHT_AMBIENT := 0.9
+const NIGHT_AMBIENT_COL := Color(0.32, 0.40, 0.60)
+const DAY_SUN_COL := Color(1.0, 0.97, 0.90)
+const NIGHT_SUN_COL := Color(0.62, 0.72, 1.0)
+const DUSK_SUN_COL := Color(1.0, 0.72, 0.5)
+const DAY_FOG := Color(0.74, 0.8, 0.87)
+const NIGHT_FOG := Color(0.11, 0.15, 0.26)
+var light_k := -1.0
+
+
+func apply_daylight(k: float) -> void:
+	k = clampf(k, 0.0, 1.0)
+	if absf(k - light_k) < 0.002:
+		return
+	light_k = k
+	sky_mat.set_shader_parameter("night", k)
+	# закат/рассвет: на середине перехода солнце тёплое, оранжевое
+	var dusk := sin(k * PI)
+	var col := DAY_SUN_COL.lerp(NIGHT_SUN_COL, smoothstep(0.35, 0.9, k))
+	col = col.lerp(DUSK_SUN_COL, dusk * 0.55 * (1.0 - smoothstep(0.6, 1.0, k)))
+	sun.light_color = col
+	sun.light_energy = lerpf(DAY_SUN, NIGHT_SUN, smoothstep(0.0, 0.85, k))
+	env_res.ambient_light_energy = lerpf(DAY_AMBIENT, NIGHT_AMBIENT, k)
+	# ambient = смесь неба и холодного цвета; ночью небо почти чёрное, поэтому вклад неба гасим
+	env_res.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env_res.ambient_light_color = NIGHT_AMBIENT_COL
+	env_res.ambient_light_sky_contribution = 1.0 - smoothstep(0.0, 0.9, k)
+	env_res.fog_light_color = DAY_FOG.lerp(NIGHT_FOG, k)
+	env_res.fog_density = lerpf(fog_day(), 0.0045, k)
+	env_res.tonemap_exposure = lerpf(1.0, 1.15, k)
+
+
 func set_night() -> void:
+	apply_daylight(1.0 if night else 0.0)
 	if night:
-		sky_mat.set_shader_parameter("night", 1.0)
 		if snow_mat != null:
 			set_snow_look(Color(0.75, 0.82, 0.95), 0.55, 1.0)
-		sun.light_energy = 0.04
-		env_res.fog_light_color = Color(0.04, 0.05, 0.09)
-		env_res.fog_density = 0.006
-		env_res.ambient_light_energy = 0.35
 		set_lights(true)
 	else:
-		sky_mat.set_shader_parameter("night", 0.0)
 		if snow_mat != null:
 			set_snow_look(Color(0.97, 0.98, 1.0), 1.0, 0.0)
-		sun.light_energy = 1.1
-		env_res.fog_light_color = Color(0.74, 0.8, 0.87)
-		env_res.fog_density = fog_day()
-		env_res.ambient_light_energy = 1.0
 	update_world_lights()
 	update_glow()
 
@@ -2277,8 +2835,6 @@ func refresh_buttons() -> void:
 	buttons["trans"].text = "АКПП" if auto_trans else "МКПП"
 	buttons["trans"].icon = "glyph:A" if auto_trans else "glyph:M"
 	buttons["exit"].text = "В машину" if on_foot else "Выйти"
-	buttons["start"].text = "Заглушить" if engine_on else "Зажигание"
-	buttons["ign"].active = engine_on
 	buttons["hbrake"].active = handbrake
 
 
@@ -2310,9 +2866,15 @@ func animate_parts(delta: float) -> void:
 	animate_swings(delta)
 	if hb_pivot:
 		hb_pivot.rotation.x = lerpf(hb_pivot.rotation.x, 0.5 if handbrake else -0.05, k)
-	if key_pivot:
-		var key_to := -1.05 if starter_t > 0.0 else (-0.7 if engine_on else 0.0)
-		key_pivot.rotation.z = lerpf(key_pivot.rotation.z, key_to, k)
+	for kp in [[key_pivot, passat], [van_key, van]]:
+		if kp[0] != null:
+			var kv: VehicleBody3D = kp[1]
+			var key_to := 0.0
+			if kv == car:
+				key_to = -1.05 if starter_t > 0.0 else (-0.7 if engine_on else 0.0)
+			elif veh_engine_on(kv):
+				key_to = -0.7
+			(kp[0] as Node3D).rotation.z = lerpf((kp[0] as Node3D).rotation.z, key_to, k)
 
 
 func set_view() -> void:
@@ -2951,13 +3513,13 @@ func update_npcs(delta: float) -> void:
 
 # ---------------------------------------------------------------- HUD и касания
 
-const CAR_ONLY := ["hbrake", "start", "gear_up", "gear_down", "gas", "brake", "clutch", "awd", "view", "trans", "ign", "turn_l", "turn_r", "hazard", "wipers", "dome", "radio"]
-const FOOT_ONLY := ["jump", "run", "crouch"]
+const CAR_ONLY := ["hbrake", "gear_up", "gear_down", "gas", "brake", "clutch", "awd", "view", "trans", "turn_l", "turn_r", "hazard", "wipers", "dome", "radio"]
+const FOOT_ONLY := ["jump", "run", "crouch", "smoke"]
 const HOLD_IDS := ["gas", "brake", "clutch", "run", "zoom"]   # зажимаемые кнопки: палец «приклеен» к ним до отпускания
 const DOOR_BTNS := ["d_fl", "d_fr", "d_rl", "d_rr"]
 const STICK_R := 110.0
 const ROW_TOP := ["zoom", "view", "more", "map", "menu"]
-const MORE_IDS := ["reset", "night", "sound", "radio", "awd", "trans", "ign", "hbrake", "d_fl", "d_fr", "d_rl", "d_rr", "hood", "trunk", "turn_l", "turn_r", "hazard", "wipers", "dome"]
+const MORE_IDS := ["reset", "night", "sound", "radio", "awd", "trans", "hbrake", "d_fl", "d_fr", "d_rl", "d_rr", "hood", "trunk", "turn_l", "turn_r", "hazard", "wipers", "dome"]
 const COL_GOLD := Color(0.96, 0.76, 0.22, 0.95)
 const COL_RED := Color(0.92, 0.32, 0.27, 0.95)
 const COL_BLUE := Color(0.38, 0.62, 0.95, 0.95)
@@ -3521,6 +4083,179 @@ class RadioPad extends Control:
 		draw_circle(Vector2(lerpf(x0, x1, vol), cy), 5.0, acc)
 
 
+# Деньги и сытость в углу экрана
+class StatusPad extends Control:
+	var money := 0
+	var satiety := 100.0
+	var blink := 0.0
+
+	func _init() -> void:
+		size = Vector2(300, 54)
+		position = Vector2(40, 164)
+
+	func set_state(m: int, s: float) -> void:
+		if m != money or absf(s - satiety) > 0.4:
+			money = m
+			satiety = s
+			queue_redraw()
+
+	func _process(delta: float) -> void:
+		if satiety < 20.0:
+			blink += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		var f := get_theme_default_font()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.05, 0.07, 0.62)
+		sb.set_corner_radius_all(14)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		draw_string(f, Vector2(14, 34), "%d ₽" % money, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.85, 0.35))
+		var col := Color(0.45, 0.85, 0.45)
+		if satiety < 40.0:
+			col = Color(0.95, 0.75, 0.25)
+		if satiety < 20.0:
+			col = Color(0.95, 0.3, 0.25) if fmod(blink, 1.0) < 0.6 else Color(0.6, 0.2, 0.2)
+		draw_string(f, Vector2(130, 22), "Сытость", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.7))
+		draw_rect(Rect2(130, 30, 156, 10), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(130, 30, 156.0 * clampf(satiety / 100.0, 0.0, 1.0), 10), col)
+
+
+# Окно покупки еды у окошка
+class ShopPad extends Control:
+	var title := ""
+	var sub := ""
+	var line := ""
+	var items: Array = []
+	var money := 0
+	var satiety := 0.0
+	var flash_id := ""
+	var flash_t := 0.0
+	var rects := {}
+	var cigs := 0
+	var row_h := 68.0
+	const HEAD := 100.0
+	const FOOT := 78.0
+
+	func setup(def: Dictionary, menu: Array, hours: String) -> void:
+		title = str(def["name"])
+		sub = "%s  •  открыто %s" % [str(def["seller"]), hours]
+		items = menu
+		row_h = 68.0 if items.size() <= 6 else 58.0
+		size = Vector2(700, HEAD + row_h * items.size() + FOOT)
+		rects = {"close": Rect2(size.x - 62, 10, 52, 46)}
+		for i in items.size():
+			rects["buy%d" % i] = Rect2(size.x - 150, HEAD + i * row_h + (row_h - 46.0) * 0.5, 130, 46)
+		queue_redraw()
+
+	func set_line(t: String) -> void:
+		line = t
+		queue_redraw()
+
+	func set_state(m: int, s: float) -> void:
+		if m != money or absf(s - satiety) > 0.4:
+			money = m
+			satiety = s
+			queue_redraw()
+
+	func poke(id: String) -> void:
+		flash_id = id
+		flash_t = 0.18
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if flash_t > 0.0:
+			flash_t -= delta
+			if flash_t <= 0.0:
+				flash_id = ""
+			queue_redraw()
+
+	# бутылка светлого пива: зелёное стекло, этикетка с красной звездой
+	func draw_beer_icon(c: Vector2) -> void:
+		var g := Color(0.1, 0.5, 0.2)
+		var gd := Color(0.05, 0.32, 0.13)
+		draw_rect(Rect2(c.x - 9, c.y - 2, 18, 26), g)
+		draw_colored_polygon(PackedVector2Array([Vector2(c.x - 9, c.y - 2), Vector2(c.x - 3.5, c.y - 14), Vector2(c.x + 3.5, c.y - 14), Vector2(c.x + 9, c.y - 2)]), g)
+		draw_rect(Rect2(c.x - 3.5, c.y - 22, 7, 9), g)
+		draw_rect(Rect2(c.x - 4.5, c.y - 25, 9, 4), gd)
+		draw_rect(Rect2(c.x - 7, c.y + 4, 14, 14), Color(0.93, 0.93, 0.88))
+		draw_rect(Rect2(c.x - 7, c.y + 11.5, 14, 3.5), gd)
+		var st := PackedVector2Array()
+		for k in 10:
+			var r := 3.4 if k % 2 == 0 else 1.4
+			var a := -PI * 0.5 + k * PI / 5.0
+			st.append(Vector2(c.x + cos(a) * r, c.y + 8.0 + sin(a) * r))
+		draw_colored_polygon(st, Color(0.85, 0.12, 0.12))
+		draw_rect(Rect2(c.x - 6.5, c.y - 1, 2, 20), Color(1, 1, 1, 0.16))
+
+	# пачка сигарет King Size: длинные сигареты с оранжевым фильтром торчат из пачки
+	func draw_cigs_icon(c: Vector2) -> void:
+		for k in 4:
+			var x := c.x - 11.5 + k * 6.5
+			var top := c.y - 24.0 + (k % 2) * 3.0
+			draw_rect(Rect2(x, top + 7.0, 5, 16), Color(0.96, 0.96, 0.94))
+			draw_rect(Rect2(x, top, 5, 8), Color(0.85, 0.58, 0.28))
+		draw_rect(Rect2(c.x - 13, c.y - 4, 26, 28), Color(0.95, 0.95, 0.93))
+		draw_colored_polygon(PackedVector2Array([Vector2(c.x - 13, c.y + 11), Vector2(c.x + 13, c.y + 2), Vector2(c.x + 13, c.y + 24), Vector2(c.x - 13, c.y + 24)]), Color(0.72, 0.7, 0.67))
+		draw_line(Vector2(c.x - 13, c.y + 11), Vector2(c.x + 13, c.y + 2), Color(0.8, 0.65, 0.3), 1.6, true)
+		draw_rect(Rect2(c.x - 13, c.y - 4, 26, 28), Color(0, 0, 0, 0.3), false, 1.0)
+
+	func hit(p: Vector2) -> String:
+		for k in rects:
+			if (rects[k] as Rect2).grow(3.0).has_point(p):
+				return k
+		return ""
+
+	func _draw() -> void:
+		var f := get_theme_default_font()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.06, 0.06, 0.08, 0.95)
+		sb.set_corner_radius_all(20)
+		sb.border_color = Color(1, 1, 1, 0.2)
+		sb.set_border_width_all(1)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		draw_string(f, Vector2(24, 46), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(1, 1, 1))
+		draw_string(f, Vector2(24, 70), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.55))
+		draw_string(f, Vector2(24, 92), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - 48, 17, Color(1.0, 0.8, 0.35))
+		var cc: Vector2 = (rects["close"] as Rect2).get_center()
+		draw_line(cc + Vector2(-9, -9), cc + Vector2(9, 9), Color(1, 1, 1, 0.85), 3.0, true)
+		draw_line(cc + Vector2(-9, 9), cc + Vector2(9, -9), Color(1, 1, 1, 0.85), 3.0, true)
+		for i in items.size():
+			var it: Array = items[i]
+			var y0 := HEAD + i * row_h
+			var kind: String = str(it[4]) if it.size() > 4 else "food"
+			draw_line(Vector2(20, y0), Vector2(size.x - 20, y0), Color(1, 1, 1, 0.1), 1.0)
+			var can: bool = money >= int(it[2]) and (kind != "food" or satiety < 97.0)
+			var info := str(it[1])
+			if kind == "cigs":
+				info += "  •  в кармане: %d шт." % cigs
+			else:
+				info += "  •  сытость +%d" % int(it[3])
+			draw_string(f, Vector2(24, y0 + row_h * 0.44), "%d. %s" % [i + 1, str(it[0])], HORIZONTAL_ALIGNMENT_LEFT, 330, 21, Color(1, 1, 1))
+			draw_string(f, Vector2(24, y0 + row_h * 0.765), info, HORIZONTAL_ALIGNMENT_LEFT, 330, 14, Color(1, 1, 1, 0.5))
+			if kind == "beer":
+				draw_beer_icon(Vector2(size.x - 308, y0 + row_h * 0.5))
+			elif kind == "cigs":
+				draw_cigs_icon(Vector2(size.x - 308, y0 + row_h * 0.5))
+			draw_string(f, Vector2(size.x - 280, y0 + row_h * 0.59), "%d ₽" % int(it[2]), HORIZONTAL_ALIGNMENT_RIGHT, 110, 22, Color(1.0, 0.85, 0.35))
+			var br: Rect2 = rects["buy%d" % i]
+			var bc := Color(1.0, 0.72, 0.25, 0.95) if can else Color(1, 1, 1, 0.1)
+			if flash_id == "buy%d" % i:
+				bc = bc.lightened(0.3)
+			var bs := StyleBoxFlat.new()
+			bs.bg_color = bc
+			bs.set_corner_radius_all(12)
+			draw_style_box(bs, br)
+			var lab := "Купить" if can else ("Мало денег" if money < int(it[2]) else "Сыт")
+			draw_string(f, Vector2(br.position.x, br.position.y + 30), lab, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 18, Color(0.15, 0.09, 0.02) if can else Color(1, 1, 1, 0.4))
+		var fy := size.y - FOOT
+		draw_line(Vector2(20, fy), Vector2(size.x - 20, fy), Color(1, 1, 1, 0.1), 1.0)
+		draw_string(f, Vector2(24, fy + 46), "У тебя: %d ₽" % money, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.85, 0.35))
+		draw_string(f, Vector2(330, fy + 32), "Сытость %d%%" % int(round(satiety)), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.7))
+		draw_rect(Rect2(330, fy + 42, 266, 12), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(330, fy + 42, 266.0 * clampf(satiety / 100.0, 0.0, 1.0), 12), Color(0.45, 0.85, 0.45))
+
+
 func make_btn(layer: Node, id: String, text: String, icon: String, d: float, big := false, ring := COL_RING) -> void:
 	var b := RoundBtn.new()
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3682,10 +4417,79 @@ func outlined(l: Label, px := 7) -> void:
 	l.add_theme_constant_override("outline_size", px)
 
 
+const DRUNK_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform float amount = 0.0;
+uniform float t = 0.0;
+void fragment() {
+	vec2 uv = SCREEN_UV;
+	vec2 c = uv - 0.5;
+	float a = amount;
+	// волны: картинка «дышит» и плывёт
+	vec2 w = vec2(sin(uv.y * 9.0 + t * 1.7) + sin(uv.y * 23.0 - t * 2.3) * 0.4, cos(uv.x * 7.0 + t * 1.3) + sin(uv.x * 19.0 + t * 1.9) * 0.4);
+	uv += w * 0.0045 * a;
+	// пульсирующий зум к краям
+	uv = 0.5 + (uv - 0.5) * (1.0 - 0.02 * a * (0.5 + 0.5 * sin(t * 0.9)));
+	// двоение: вторая копия уходит в сторону и качается
+	vec2 off = vec2(sin(t * 0.6) * 0.016, sin(t * 0.43 + 1.0) * 0.007) * a;
+	float r = length(c);
+	// хроматика растёт к краям
+	vec2 ca = c * (0.012 * a) * (0.4 + r * 2.0);
+	vec3 s0;
+	s0.r = textureLod(screen_tex, uv + ca, 0.0).r;
+	s0.g = textureLod(screen_tex, uv, 0.0).g;
+	s0.b = textureLod(screen_tex, uv - ca, 0.0).b;
+	vec3 s1 = textureLod(screen_tex, uv + off, 0.0).rgb;
+	vec3 s2 = textureLod(screen_tex, uv - off * 0.8, 0.0).rgb;
+	vec3 blur = textureLod(screen_tex, uv, 2.0 + 2.0 * a).rgb;
+	vec3 col = mix(s0, (s1 + s2) * 0.5, clamp(0.35 * a, 0.0, 0.6));
+	// расфокус: сильнее к краям
+	col = mix(col, blur, clamp((0.18 + r * 0.9) * a * 0.9, 0.0, 0.85));
+	// тёплый «хмельной» оттенок и пульсирующая виньетка
+	col *= mix(vec3(1.0), vec3(1.05, 1.0, 0.9), clamp(a * 0.5, 0.0, 1.0));
+	float vig = smoothstep(0.35, 0.95, r) * (0.45 + 0.2 * sin(t * 1.1)) * clamp(a, 0.0, 1.4);
+	col *= 1.0 - vig;
+	COLOR = vec4(col, 1.0);
+}
+"""
+
+var drunk_rect: ColorRect
+var drunk_mat: ShaderMaterial
+
+
+func build_drunk_fx() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "DrunkFX"
+	layer.layer = 0      # под HUD: кнопки остаются чёткими
+	add_child(layer)
+	drunk_rect = ColorRect.new()
+	drunk_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drunk_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sh := Shader.new()
+	sh.code = DRUNK_SHADER
+	drunk_mat = ShaderMaterial.new()
+	drunk_mat.shader = sh
+	drunk_rect.material = drunk_mat
+	drunk_rect.visible = false
+	layer.add_child(drunk_rect)
+
+
+func update_drunk_fx() -> void:
+	if drunk_rect == null:
+		return
+	var a: float = smoker.screen_amount()
+	drunk_rect.visible = a > 0.01 and not in_menu
+	if drunk_rect.visible:
+		drunk_mat.set_shader_parameter("amount", a)
+		drunk_mat.set_shader_parameter("t", smoker.buzz_t)
+
+
 func build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "HUD"
 	add_child(layer)
+	build_drunk_fx()
 	# лёгкий блюр игры под кнопками и панелями (один проход на весь HUD)
 	blur_rect = ColorRect.new()
 	blur_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3776,9 +4580,9 @@ func build_hud() -> void:
 	# большие прозрачные кнопки как в видео
 	make_pad(layer, "use", "Действие", 170, 92, 25)
 	make_pad(layer, "exit", "В машину", 150, 92, 24)
-	make_pad(layer, "start", "Зажигание", 150, 92, 22)
 	make_pad(layer, "jump", "Прыжок", 140, 108, 26)
 	make_pad(layer, "crouch", "Сидеть", 128, 92, 24)
+	make_pad(layer, "smoke", "Закурить", 150, 80, 22)
 	make_btn(layer, "run", "Бег", "run", 88, true, COL_RED)
 	make_pad(layer, "clutch", "Сцеп.", 92, 230, 24, true, "pedal_clutch", Color(0.55, 0.7, 1.0))
 	make_pad(layer, "brake", "Тормоз", 110, 180, 24, true, "pedal_brake", Color(1.0, 0.4, 0.35))
@@ -3790,7 +4594,6 @@ func build_hud() -> void:
 	make_btn(layer, "radio", "Радио", "note", 50)
 	make_btn(layer, "awd", "4x4", "grid4", 50)
 	make_btn(layer, "trans", "МКПП", "glyph:M", 50)
-	make_btn(layer, "ign", "Зажиг.", "key", 50)
 	make_btn(layer, "hbrake", "Ручник", "glyph:P", 50)
 	for spec in [
 			["d_fl", "Водитель", "car:fl"], ["d_fr", "Пассажир", "car:fr"],
@@ -3843,13 +4646,13 @@ func layout_hud() -> void:
 	if on_foot:
 		btn_put("jump", Vector2(s.x - 105.0, s.y - 108.0))
 		btn_put("crouch", Vector2(s.x - 258.0, s.y - 86.0))
+		btn_put("smoke", Vector2(s.x - 270.0, s.y - 190.0))
 		btn_put("use", Vector2(s.x - 418.0, s.y - 86.0))
 		btn_put("exit", Vector2(s.x - 585.0, s.y - 86.0))
 		btn_put("run", Vector2(s.x - 105.0, s.y - 250.0))
 	else:
 		btn_put("clutch", Vector2(415.0, s.y - 135.0))
 		btn_put("exit", Vector2(s.x * 0.5 - 82.0, s.y - 66.0))
-		btn_put("start", Vector2(s.x * 0.5 + 270.0, s.y - 66.0))
 		btn_put("use", Vector2(s.x * 0.5 + 95.0, s.y - 66.0))
 		btn_put("brake", Vector2(s.x - 232.0, s.y - 110.0))
 		btn_put("gas", Vector2(s.x - 108.0, s.y - 130.0))
@@ -4008,6 +4811,17 @@ func shift_to(g: int) -> bool:
 func _input(e: InputEvent) -> void:
 	if in_menu:
 		return
+	if shop_open:
+		# окно покупки забирает весь ввод, пока открыто
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.keycode == KEY_ESCAPE or e.keycode == KEY_E or e.keycode == KEY_BACKSPACE:
+				close_shop()
+			elif e.keycode >= KEY_1 and e.keycode <= KEY_9:
+				shop_buy(e.keycode - KEY_1)
+		elif e is InputEventScreenTouch and e.pressed:
+			shop_tap(e.position)
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventScreenTouch:
 		finger_pos[e.index] = e.position
 		if e.pressed:
@@ -4072,9 +4886,9 @@ func _input(e: InputEvent) -> void:
 			KEY_BRACKETRIGHT: on_press("gear_up")
 			KEY_PAGEUP: on_press("gear_up")
 			KEY_PAGEDOWN: on_press("gear_down")
-			KEY_K: on_press("ign")
 			KEY_J: on_press("hbrake")
 			KEY_CTRL: on_press("crouch")
+			KEY_Y: on_press("smoke")
 			KEY_R: on_press("reset")
 			KEY_C: on_press("view")
 			KEY_L: on_press("lights")
@@ -4110,10 +4924,10 @@ func on_press(id: String) -> void:
 			do_use()
 		"crouch":
 			want_crouch = not want_crouch
+		"smoke":
+			start_smoking()
 		"hbrake":
 			handbrake = not handbrake
-		"ign", "start":
-			toggle_ignition()
 		"gear_up":
 			if auto_trans:
 				if gear <= 0:
@@ -4191,6 +5005,19 @@ func on_press(id: String) -> void:
 				door_open[dk] = not door_open[dk]
 
 
+# ---------------------------------------------------------------- курение
+
+func start_smoking() -> void:
+	if not on_foot or smoker.active:
+		return
+	if cig_count <= 0:
+		flash("Сигарет нет. Купи пачку в магазине", 2.5)
+		return
+	cig_count -= 1
+	save_eco()
+	smoker.start(night)
+
+
 # ---------------------------------------------------------------- USE: прицел и взаимодействие
 
 func flash(msg: String, secs := 2.2) -> void:
@@ -4225,7 +5052,9 @@ func update_aim() -> void:
 		var when: String = t["when"]
 		if t.has("veh") and not on_foot and t["veh"] != car:
 			continue
-		if (when == "foot" and not on_foot) or (when == "seat" and on_foot):
+		if when == "foot" and not on_foot:
+			continue
+		if when == "seat" and on_foot and not (str(t["kind"]) == "ignition" and cab_lvl == 2 and t.get("veh") == cab_veh):
 			continue
 		var v := target_pos(t) - o
 		if v.length_squared() > (reach + 0.6) * (reach + 0.6):
@@ -4252,13 +5081,17 @@ func aim_text(t: Dictionary) -> String:
 		"handbrake":
 			return "Опустить ручник" if handbrake else "Поднять ручник"
 		"ignition":
-			return "Заглушить двигатель" if engine_on else "Завести двигатель"
+			return "Повернуть ключ: заглушить" if veh_engine_on(t.get("veh", car)) else "Повернуть ключ: завести"
 		"swing":
 			return ("Закрыть " if t["open"] else "Открыть ") + str(t["name"])
 		"vanpart":
 			return ("Закрыть " if van_open[k] else "Открыть ") + str(VAN_PART_NAME[k])
 		"radio":
 			return "Закрыть магнитолу" if radio_open else "Магнитола"
+		"place":
+			if place_open(k):
+				return "Купить поесть: " + str(t["name"])
+			return "%s закрыт (%s)" % [t["name"], hours_text(k)]
 	return ""
 
 
@@ -4277,18 +5110,29 @@ func do_use() -> void:
 		"handbrake":
 			handbrake = not handbrake
 		"ignition":
-			toggle_ignition()
+			toggle_ignition(aim.get("veh", car))
 		"swing":
 			aim["open"] = not aim["open"]
 		"vanpart":
 			van_open[k] = not van_open[k]
 		"radio":
 			radio_action("toggle")
+		"place":
+			open_shop(k)
 
 
-func toggle_ignition() -> void:
-	if on_foot:
-		return
+func veh_engine_on(veh) -> bool:
+	if veh == null or veh == car:
+		return engine_on
+	return bool((veh_state.get(veh, {}) as Dictionary).get("engine", false))
+
+
+# Повернуть ключ. Пешком можно из салона: тогда сначала «пересаживаем» управление на эту машину.
+func toggle_ignition(veh = null) -> void:
+	if veh != null and veh != car:
+		if not on_foot:
+			return
+		switch_vehicle(veh)
 	if engine_on:
 		engine_on = false
 		starter_t = 0.0
@@ -4346,16 +5190,11 @@ func toggle_car() -> void:
 	if fade_busy:
 		return
 	if on_foot:
-		var dk := enter_door_key(2.3, false)
-		if dk == "" and van_enter_near():
-			dk = "van"
-		if dk == "":
-			flash("Подойди к двери машины или фургона и нажми «В машину»")
+		var sv := seat_vehicle()
+		if sv == null:
+			flash("Залезь в салон и сядь на водительское место", 2.5)
 			return
-		if dk == "van":
-			van_open["fl"] = true   # фургон: открываем дверь водителя и залезаем
-		elif not door_open[dk]:
-			door_open[dk] = true  # закрытую дверь открываем сами и залезаем
+		var dk := "van" if sv == van else "fl"
 		fade_run(func() -> void: seat_player(dk))
 	else:
 		if car.linear_velocity.length() > 4.0:
@@ -4368,6 +5207,7 @@ func seat_player(dk: String) -> void:
 	switch_vehicle(van if dk == "van" else passat)
 	on_foot = false
 	player_cs.set_deferred("disabled", true)
+	cab_small = false
 	set_crouch(false)
 	want_crouch = false
 	if dk != "van":
@@ -4382,7 +5222,7 @@ func seat_player(dk: String) -> void:
 		gear = 1
 	set_view()
 	if not engine_on:
-		flash("Двигатель выключен: нажми «Зажигание»", 3.5)
+		flash("Двигатель выключен: наведи на замок зажигания и нажми «Действие»", 3.5)
 
 
 func unseat_player() -> void:
@@ -4408,8 +5248,15 @@ func unseat_player() -> void:
 
 func set_crouch(v: bool) -> void:
 	crouch = v
-	player_cap.height = 1.1 if v else 1.75
-	player_cs.position = Vector3(0, 0.55 if v else 0.875, 0)
+	apply_capsule()
+
+
+# В салоне и в проёме двери игрок пригнут и уже, иначе не пролезть под крышу и между сиденьями
+func apply_capsule() -> void:
+	var h := 0.9 if cab_small else (1.1 if crouch else 1.75)
+	player_cap.radius = 0.22 if cab_small else 0.35
+	player_cap.height = h
+	player_cs.position = Vector3(0, h * 0.5, 0)
 
 
 func can_stand() -> bool:
@@ -4478,8 +5325,8 @@ func build_player() -> void:
 	# «налобный фонарик» ночью, чтобы видеть внутри домов
 	player_light = OmniLight3D.new()
 	player_light.position = Vector3(0, 1.5, 0)
-	player_light.omni_range = 7.0
-	player_light.light_energy = 0.8
+	player_light.omni_range = 10.0
+	player_light.light_energy = 1.1
 	player_light.visible = false
 	player.add_child(player_light)
 	add_child(player)
@@ -4487,6 +5334,17 @@ func build_player() -> void:
 
 
 func foot_physics(delta: float) -> void:
+	# салон: внутри и в проёме открытой двери пригибаемся
+	cab_lvl = 0
+	cab_veh = null
+	for cv in [passat, van]:
+		var zl := cab_zone(cv, player.global_position)
+		if zl > cab_lvl:
+			cab_lvl = zl
+			cab_veh = cv
+	if (cab_lvl > 0) != cab_small:
+		cab_small = cab_lvl > 0
+		apply_capsule()
 	if want_crouch != crouch:
 		if want_crouch:
 			set_crouch(true)
@@ -4502,38 +5360,55 @@ func foot_physics(delta: float) -> void:
 	if inp.length() > 1.0:
 		inp = inp.normalized()
 	var spd := 6.5 if is_down("run") else 3.4
-	if crouch:
+	if crouch or cab_small:
 		spd = 1.7
 	var yaw := player.rotation.y
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var wish := (right * inp.x + fwd * -inp.y) * spd
+	# пьяного сносит в стороны и ведёт рывками
+	var stg: float = smoker.stagger()
+	if stg != 0.0:
+		var moving := clampf(wish.length() / maxf(spd, 0.01), 0.0, 1.0)
+		wish += right * stg * spd * (0.15 + 0.5 * moving)
+		wish *= 1.0 - 0.18 * clampf(absf(stg), 0.0, 1.0) * moving
 	var v := player.velocity
 	v.x = move_toward(v.x, wish.x, 25.0 * delta)
 	v.z = move_toward(v.z, wish.z, 25.0 * delta)
 	if player.is_on_floor():
-		v.y = 6.0 if (jump_req and not crouch) else -0.5
+		v.y = (4.0 if cab_small else 6.0) if (jump_req and (cab_small or not crouch)) else -0.5
 	else:
 		v.y -= 20.0 * delta
 	jump_req = false
 	player.velocity = v
 	player.move_and_slide()
-	eye_h = move_toward(eye_h, 1.05 if crouch else 1.6, 3.5 * delta)
+	eye_h = move_toward(eye_h, 0.8 if cab_small else (1.05 if crouch else 1.6), 3.5 * delta)
 	cam_fov = lerpf(cam_fov, 30.0 if is_down("zoom") else 75.0, clampf(10.0 * delta, 0.0, 1.0))
-	cam.fov = cam_fov
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(look_pitch, player.rotation.y, 0.0)), player.global_position + Vector3(0, eye_h, 0))
+	cam.fov = cam_fov + smoker.fov_wobble()
+	var sw: Vector3 = smoker.sway()    # «штырь» после затяжки: картинку чуть ведёт
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(look_pitch + sw.x, player.rotation.y + sw.y, sw.z)), player.global_position + Vector3(0, eye_h, 0))
 
 
 func _physics_process(delta: float) -> void:
 	if in_menu:
 		return
+	smoker.update(delta, on_foot)
+	update_cab_cols()
 	park_vehicles(delta)
 	update_traffic(delta)
 	update_npcs(delta)
 	if on_foot:
 		car.engine_force = 0.0
 		car.brake = 25.0
-		rpm = move_toward(rpm, sp_idle if engine_on else 0.0, 3000.0 * delta)
+		if starter_t > 0.0:
+			# ключ повернули из салона: стартер крутит, потом двигатель схватывает
+			starter_t -= delta
+			rpm = 230.0 + sin(Time.get_ticks_msec() * 0.03) * 70.0
+			if starter_t <= 0.0:
+				engine_on = true
+				rpm = sp_idle
+		else:
+			rpm = move_toward(rpm, sp_idle if engine_on else 0.0, 3000.0 * delta)
 		gas_v = move_toward(gas_v, 0.0, 8.0 * delta)
 		brake_v = move_toward(brake_v, 0.0, 8.0 * delta)
 		clutch_v = move_toward(clutch_v, 0.0, 8.0 * delta)
@@ -4729,10 +5604,19 @@ func _process(delta: float) -> void:
 		return
 	update_snow()
 	home_twinkle()
+	update_drunk_fx()
 	# игровое время: сутки идут, ночью включается ночь
 	game_time += delta * 0.5
+	update_places(delta)
 	var hh := fmod(game_time / 60.0, 24.0)
-	var want_night := hh >= 20.5 or hh < 5.5
+	# сумерки: вечером темнеет с 19:30 до 21:30, утром светлеет с 5:00 до 7:00
+	var k := 0.0
+	if hh >= 19.5:
+		k = smoothstep(19.5, 21.5, hh)
+	elif hh < 7.0:
+		k = 1.0 - smoothstep(5.0, 7.0, hh)
+	apply_daylight(k)
+	var want_night := k >= 0.5
 	if want_night != night:
 		night = want_night
 		set_night()
@@ -4773,17 +5657,16 @@ func _process(delta: float) -> void:
 		else:
 			bt.modulate = Color(1, 1, 1, 0.55 if is_down(id) else 1.0)
 	(buttons["use"] as PadBtn).glow = not aim.is_empty()
-	(buttons["exit"] as PadBtn).glow = on_foot and (enter_door != "" or enter_van)
-	(buttons["start"] as PadBtn).glow = (not on_foot) and (not engine_on) and starter_t <= 0.0
+	var sit_veh := seat_vehicle()
+	buttons["exit"].visible = (not on_foot) or sit_veh != null     # «В машину» только когда сидишь на месте водителя
+	(buttons["exit"] as PadBtn).glow = sit_veh != null
 	(buttons["gas"] as PadBtn).level = gas_v
 	(buttons["brake"] as PadBtn).level = brake_v
 	(buttons["clutch"] as PadBtn).level = clutch_v
 	hint_t = maxf(0.0, hint_t - delta)
 	if hint_t > 0.0:
 		lbl_hint.text = hint_msg
-	elif on_foot and enter_van:
-		lbl_hint.text = "Нажми «В машину», чтобы сесть в фургон"
-	elif on_foot and enter_door != "":
+	elif sit_veh != null:
 		lbl_hint.text = "Нажми «В машину», чтобы сесть за руль"
 	else:
 		lbl_hint.text = ""
@@ -4830,7 +5713,7 @@ func build_cabin_items() -> void:
 	box(key_pivot, Vector3(0.05, 0.05, 0.02), Vector3.ZERO, Color(0.3, 0.3, 0.32))
 	box(key_pivot, Vector3(0.03, 0.045, 0.012), Vector3(0.0, -0.045, 0.02), Color(0.8, 0.8, 0.84))
 	box(key_pivot, Vector3(0.02, 0.02, 0.012), Vector3(0.0, -0.085, 0.02), Color(0.85, 0.15, 0.1))
-	add_target(key_pivot, Vector3(0, -0.03, 0.02), 0.11, "ignition", "ign", "seat")
+	add_target(key_pivot, Vector3(0, -0.03, 0.02), 0.16, "ignition", "ign", "seat")
 	for i in range(t0, targets.size()):
 		(targets[i] as Dictionary)["veh"] = car
 
@@ -5015,12 +5898,7 @@ func build_van() -> void:
 	van.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	van.center_of_mass = Vector3(0, -0.2, 0.0)
 	van.transform = Transform3D(Basis(Vector3.UP, VAN_YAW), HOME_POS + VAN_LOCAL)
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(1.96, 1.5, 4.9)
-	cs.shape = bs
-	cs.position = Vector3(0, 0.5, 0.27)
-	van.add_child(cs)
+	build_van_cols()
 	van_model = scn.instantiate() as Node3D
 	van_model.position = Vector3(0, -VAN_G, 0)
 	van.add_child(van_model)
@@ -5082,6 +5960,14 @@ func build_van_items() -> void:
 		# локальная точка относительно шарнира: переводим из системы модели
 		var loc: Vector3 = (sp[2] as Vector3) - van_hinge_home(sp[0])
 		add_target(pv, loc, float(sp[4]), "vanpart", sp[1], sp[3])
+	# замок зажигания справа от рулевой колонки
+	van_key = Node3D.new()
+	van_key.position = Vector3(-0.34, 1.17, -0.99)
+	van_model.add_child(van_key)
+	box(van_key, Vector3(0.05, 0.05, 0.02), Vector3.ZERO, Color(0.3, 0.3, 0.32))
+	box(van_key, Vector3(0.03, 0.045, 0.012), Vector3(0.0, -0.045, 0.02), Color(0.8, 0.8, 0.84))
+	box(van_key, Vector3(0.02, 0.02, 0.012), Vector3(0.0, -0.085, 0.02), Color(0.1, 0.1, 0.12))
+	add_target(van_key, Vector3(0, -0.03, 0.02), 0.16, "ignition", "ign", "seat")
 	for i in range(t0, targets.size()):
 		(targets[i] as Dictionary)["veh"] = van
 

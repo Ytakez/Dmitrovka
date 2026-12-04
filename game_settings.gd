@@ -35,6 +35,9 @@ var sound := true
 var radio_vol := 0.6        # громкость магнитолы
 var bass := 0.75            # сила баса в магнитоле
 var music_dir := ""         # папка с музыкой
+var money := 400            # деньги игрока, ₽
+var satiety := 70.0         # сытость 0..100
+var cigs := 0               # сигарет в кармане
 
 var sens := 1.0             # чувствительность камеры
 var invert_y := false
@@ -87,6 +90,9 @@ func load_file() -> void:
 	radio_vol = clampf(float(c.get_value("audio", "radio_vol", radio_vol)), 0.0, 1.0)
 	bass = clampf(float(c.get_value("audio", "bass", bass)), 0.0, 1.0)
 	music_dir = str(c.get_value("audio", "music_dir", music_dir))
+	money = maxi(0, int(c.get_value("player", "money", money)))
+	satiety = clampf(float(c.get_value("player", "satiety", satiety)), 0.0, 100.0)
+	cigs = maxi(0, int(c.get_value("player", "cigs", cigs)))
 	sens = float(c.get_value("input", "sens", sens))
 	invert_y = bool(c.get_value("input", "invert_y", invert_y))
 	shadows = clampi(shadows, 0, 2)
@@ -115,6 +121,9 @@ func save_file() -> void:
 	c.set_value("audio", "radio_vol", radio_vol)
 	c.set_value("audio", "bass", bass)
 	c.set_value("audio", "music_dir", music_dir)
+	c.set_value("player", "money", money)
+	c.set_value("player", "satiety", satiety)
+	c.set_value("player", "cigs", cigs)
 	c.set_value("input", "sens", sens)
 	c.set_value("input", "invert_y", invert_y)
 	c.save(FILE)
