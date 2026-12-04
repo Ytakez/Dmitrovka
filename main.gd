@@ -5685,8 +5685,8 @@ func _process(delta: float) -> void:
 	refresh_buttons()
 	shifter.rotation = shifter.rotation.lerp(shift_pose(gear), clampf(12.0 * delta, 0.0, 1.0))
 	var lv := {"clutch": clutch_v, "brake": brake_v, "gas": gas_v}
-	for k in pedals:
-		pedals[k].rotation.x = lerpf(pedals[k].rotation.x, 0.4 * float(lv[k]), clampf(15.0 * delta, 0.0, 1.0))
+	for pk in pedals:
+		pedals[pk].rotation.x = lerpf(pedals[pk].rotation.x, 0.4 * float(lv[pk]), clampf(15.0 * delta, 0.0, 1.0))
 	update_blur()
 	guard_positions(delta)
 

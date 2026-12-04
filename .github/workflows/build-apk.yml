@@ -71,15 +71,23 @@ jobs:
       - name: Import resources
         run: |
           set -o pipefail
-          godot --headless --path . --import 2>&1 | tee /tmp/import.log | tail -40
-          echo "--- errors ---"
-          grep -iE "error|failed|invalid" /tmp/import.log | head -30 || true
+          godot --headless --path . --import 2>&1 | tee /tmp/import.log | tail -30
+
+      - name: No script errors
+        run: |
+          set -euo pipefail
+          if grep -qE "SCRIPT ERROR|Failed to load script" /tmp/import.log; then
+            echo "GDScript не компилируется:"
+            grep -E "SCRIPT ERROR|Failed to load script|at: GDScript" /tmp/import.log | head -20
+            exit 1
+          fi
+          echo "скрипты компилируются без ошибок"
 
       - name: Export APK
         run: |
           set -o pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" "build/Dmitrovka-${{ github.run_number }}.apk" 2>&1 | tee /tmp/export.log | tail -40
+          godot --headless --path . --export-debug "Android" "build/Dmitrovka-${{ github.run_number }}.apk" 2>&1 | tee /tmp/export.log | tail -30
           ls -lh build
 
       - name: Check the APK
@@ -90,6 +98,10 @@ jobs:
           bt="$ANDROID_HOME/build-tools/34.0.0"
           "$bt/aapt" dump badging "$apk" | head -4
           "$bt/apksigner" verify --print-certs "$apk" | head -4
+          if grep -qE "SCRIPT ERROR|Failed to load script" /tmp/export.log; then
+            echo "ошибки скриптов при экспорте"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         continue-on-error: true
